@@ -1,0 +1,101 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 AbuKaram01
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Creates (or rebuilds) KaramVT's private Python environment in /opt/karamvt/venv
+# and installs the app into it. Shared by the .deb, the .rpm and the Arch package:
+# run by their install scripts (and, on Arch, by the pacman hook after a Python
+# upgrade); safe to run by hand:
+#
+#     sudo /usr/lib/karamvt/setup-venv
+#
+#   (no argument)           create the environment if it is missing, and (re)install the app
+#   --if-python-changed     do nothing unless the system Python's minor version (3.13 -> 3.14)
+#                           differs from the one the environment was made with
+#
+# Needs internet access and a C++ toolchain: llama-cpp-python has no prebuilt wheel.
+# It exits with an error when the environment could not be set up, and says why above that
+# (the installers turn that into a warning: the package files are already in place).
+# KARAMVT_APP_DIR / KARAMVT_PYTHON exist only so this can be tested away from /opt.
+set -eu
+
+APP_DIR="${KARAMVT_APP_DIR:-/opt/karamvt}"
+PYTHON="${KARAMVT_PYTHON:-python3}"
+VENV_DIR="$APP_DIR/venv"
+
+system_version="$("$PYTHON" -c 'import sys; print("%d.%d" % sys.version_info[:2])')"
+venv_version=""
+if [ -f "$VENV_DIR/pyvenv.cfg" ]; then
+    venv_version="$(sed -n 's/^version[[:space:]]*=[[:space:]]*\([0-9][0-9]*\.[0-9][0-9]*\).*/\1/p' "$VENV_DIR/pyvenv.cfg" | head -n 1)"
+fi
+
+if [ "${1:-}" = "--if-python-changed" ]; then
+    [ -d "$VENV_DIR" ] || exit 0
+    [ "$venv_version" = "$system_version" ] && exit 0
+    echo ":: KaramVT: the system Python changed (${venv_version:-unknown} -> $system_version); rebuilding its environment."
+fi
+
+# An environment made by a different Python can't be reused (its packages live in a
+# version-specific folder), so start over rather than patch it up.
+if [ -d "$VENV_DIR" ] && [ "$venv_version" != "$system_version" ]; then
+    rm -rf "$VENV_DIR"
+fi
+
+variant="$(cat "$APP_DIR/variant" 2>/dev/null || echo cpu)"
+
+echo ":: KaramVT: setting up its Python environment (needs internet access and a C++ toolchain;"
+echo "   the first time can take several minutes - llama-cpp-python is compiled from source)."
+[ -d "$VENV_DIR" ] || "$PYTHON" -m venv --system-site-packages "$VENV_DIR"
+"$VENV_DIR/bin/pip" install --upgrade pip --quiet
+if [ "$variant" = "cuda" ]; then
+    CMAKE_ARGS="-DGGML_CUDA=on"
+    export CMAKE_ARGS
+fi
+# Compiling llama.cpp one file at a time takes a long time on a computer with several cores. Not more than four at
+# once, so that a computer with little memory is not made to swap. Whoever set the variable already keeps their choice.
+if [ -z "${CMAKE_BUILD_PARALLEL_LEVEL:-}" ]; then
+    cores="$(nproc 2>/dev/null || echo 1)"
+    [ "$cores" -le 4 ] || cores=4
+    CMAKE_BUILD_PARALLEL_LEVEL="$cores"
+    export CMAKE_BUILD_PARALLEL_LEVEL
+fi
+# pip builds the app inside the folder it is given, which is the package's own. What it leaves there (a build/
+# folder, and egg-info) is not in the package, so the package manager would never remove it, and the next build would
+# start from the old files. It is cleared before and after.
+clear_build_leftovers() {
+    rm -rf "$APP_DIR/src/build"
+    find "$APP_DIR/src" -name "*.egg-info" -prune -exec rm -rf {} + 2>/dev/null || true
+}
+clear_build_leftovers
+if "$VENV_DIR/bin/pip" install --quiet "$APP_DIR/src"; then
+    clear_build_leftovers
+else
+    clear_build_leftovers
+    # pip installs all or nothing of what it is given in one call, so one library that cannot be installed (one that
+    # has no build for a very new Python, say) would leave the program without the rest of them too. The program
+    # starts without a model library and says what is missing when a job needs it, so what can be installed is kept:
+    # the program first, then its libraries one at a time, each said on its own line if it could not be installed.
+    echo ":: KaramVT: not everything could be installed at once; installing it one library at a time."
+    if ! "$VENV_DIR/bin/pip" install --quiet --no-deps "$APP_DIR/src"; then
+        clear_build_leftovers
+        echo "KaramVT: the program itself could not be installed." >&2
+        exit 1
+    fi
+    clear_build_leftovers
+    requirements="$("$VENV_DIR/bin/python3" -c 'from importlib.metadata import requires; print("\n".join(requires("karamvt") or []))')"
+    failed=""
+    while IFS= read -r requirement; do
+        [ -n "$requirement" ] || continue
+        if ! "$VENV_DIR/bin/pip" install --quiet "$requirement"; then
+            echo "KaramVT: could not set up $requirement" >&2
+            failed=1
+        fi
+    done <<REQUIREMENTS
+$requirements
+REQUIREMENTS
+    if [ -n "$failed" ]; then
+        echo "KaramVT: not all of its libraries could be set up (the lines above say which). The rest works." >&2
+        exit 1
+    fi
+fi
+echo ":: KaramVT is ready. Find it in your applications menu, or run: karamvt-gui"
