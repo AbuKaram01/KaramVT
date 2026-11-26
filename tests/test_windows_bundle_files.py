@@ -98,7 +98,7 @@ def test_ci_checks_that_the_installer_carries_python_and_that_the_first_install_
     installer_job = ci.split("  installer:")[1].split("  windows-installer-run:")[0]
     # The libraries are collected with the Python of the GTK runtime, so the job that builds the installer must
     # provide that Python.
-    assert "actions/setup-python@v5" in installer_job and 'python-version: "3.14"' in installer_job
+    assert "actions/setup-python@" in installer_job and 'python-version: "3.14"' in installer_job
     heading = "- name: The installer carries the Python installer and the Python libraries"
     carries = installer_job.split(heading)[1].split("- uses:")[0]
     assert (

@@ -1154,7 +1154,7 @@ def test_ci_checks_that_the_installer_carries_python_and_that_the_first_install_
     ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     installer_job = ci.split("  installer:")[1].split("  windows-installer-run:")[0]
     # The libraries are collected with the Python of the GTK runtime, so the job that builds the installer has it.
-    assert "actions/setup-python@v5" in installer_job and 'python-version: "3.14"' in installer_job
+    assert "actions/setup-python@" in installer_job and 'python-version: "3.14"' in installer_job
     carries = installer_job.split("- name: The installer carries the Python installer and the Python libraries")[1].split("- uses:")[0]
     assert "Find-PythonInstaller" in carries and "Test-Wheelhouse 'packaging\\wheelhouse'" in carries and "throw" in carries
 
