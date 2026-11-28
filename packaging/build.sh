@@ -68,7 +68,8 @@ rm -f "$OUT_DIR"/karamvt*_amd64.deb "$OUT_DIR"/karamvt*.x86_64.rpm
 build_payload() {
     local payload="$1"
     mkdir -p "$payload/opt/karamvt/src"
-    cp -r "$PROJECT_ROOT/src" "$PROJECT_ROOT/pyproject.toml" "$payload/opt/karamvt/src/"
+    # pip builds from this folder, so everything pyproject.toml refers to (its license-files) must be here.
+    cp -r "$PROJECT_ROOT/src" "$PROJECT_ROOT/pyproject.toml" "$PROJECT_ROOT/LICENSE" "$payload/opt/karamvt/src/"
     find "$payload/opt/karamvt/src" -name "__pycache__" -type d -exec rm -rf {} + 2>/dev/null || true
 
     mkdir -p "$payload/usr/bin"

@@ -92,6 +92,21 @@ def test_the_license_file_and_spdx_headers_are_present():
         assert "SPDX-License-Identifier: AGPL-3.0-or-later" in module.read_text(encoding="utf-8"), module
 
 
+def test_the_deb_and_rpm_payload_carries_the_license_files_pyproject_names():
+    """pip builds the app from /opt/karamvt/src; a license file that pyproject.toml names but the payload lacks
+    makes setuptools warn three times on every install (and it is due to become an error)."""
+    pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    names = re.findall(r'"([^"]+)"', re.search(r"license-files\s*=\s*\[(.*?)\]", pyproject, re.DOTALL).group(1))
+    assert names
+    copy_lines = [
+        line for line in (ROOT / "packaging" / "build.sh").read_text(encoding="utf-8").splitlines()
+        if '"$PROJECT_ROOT/pyproject.toml"' in line and "/opt/karamvt/src/" in line
+    ]
+    assert len(copy_lines) == 1
+    for name in names:
+        assert f'"$PROJECT_ROOT/{name}"' in copy_lines[0], name
+
+
 def test_the_build_scripts_read_the_version_from_the_package_and_do_not_delete_each_others_packages():
     """build.sh and build-arch.sh share packaging/dist; neither may wipe the whole folder."""
     for script in ("build.sh", "build-arch.sh"):
