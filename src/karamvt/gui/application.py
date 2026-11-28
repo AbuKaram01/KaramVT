@@ -31,6 +31,7 @@ from ..services import DownloadManager, use_model
 from .dispatch import run_on_main_thread
 from .window import MainWindow
 
+WEBSITE = "https://github.com/AbuKaram01/KaramVT"
 _PACKAGE_DIR = Path(__file__).resolve().parent
 
 
@@ -144,16 +145,19 @@ class KaramVTApplication(Adw.Application):
             self.set_accels_for_action(f"app.{name}", shortcuts)
 
     def _on_about_action(self, *_args) -> None:
-        about = Adw.AboutWindow(
-            transient_for=self.props.active_window,
+        about = Adw.AboutDialog(
             application_name="KaramVT",
             application_icon=APP_ID,
             version=__version__,
             developer_name="AbuKaram01",
+            developers=["AbuKaram01"],
+            copyright="© 2026 AbuKaram01",
             comments="Translate video subtitles and text, and extract text from images — fully offline.",
+            website=WEBSITE,
+            issue_url=f"{WEBSITE}/issues",
             license_type=Gtk.License.AGPL_3_0,
         )
-        about.present()
+        about.present(self.props.active_window)
 
     def _on_ocr_settings_action(self, *_args) -> None:
         """Open the OCR settings dialog, unless a text job is running.
