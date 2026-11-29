@@ -247,10 +247,16 @@ def test_a_stopped_download_says_so(env, downloader):
     assert toasts[0].get_title() == "Download stopped. Press Download to continue later."
 
 
-def test_the_main_menu_offers_download_models(env):
-    _app, window = env
+def test_the_main_menu_has_no_download_models_entry_since_preferences_has_it_and_ends_with_quit(env):
+    app, window = env
     menu_button = [w for w in walk(window) if isinstance(w, Gtk.MenuButton)][-1]
     model = menu_button.get_menu_model()
     entries = [(model.get_item_attribute_value(i, "label", None).get_string(),
                 model.get_item_attribute_value(i, "action", None).get_string()) for i in range(model.get_n_items())]
-    assert ("Download Models…", "app.download-models") in entries
+    assert entries == [
+        ("OCR Settings", "app.ocr-settings"), ("Translation History", "app.history"),
+        ("Preferences", "app.preferences"), ("Welcome Guide", "app.welcome"), ("About", "app.about"),
+        ("Quit", "app.quit"),
+    ]
+    for _label, action in entries:
+        assert app.lookup_action(action.removeprefix("app.")) is not None, action  # Every entry does something.

@@ -9,7 +9,7 @@ post_install() {
         echo "    Fix the cause (internet connection? C++ toolchain?) and run:"
         echo "        sudo /usr/lib/karamvt/setup-venv"
     fi
-    echo "==> First launch: open the menu and choose Download Models (or Preferences, Ctrl+,)"
+    echo "==> First launch: open Preferences (Ctrl+,) and use Download Models"
     echo "    to fetch a Whisper model and a translation model, or point KaramVT at ones you have."
 }
 

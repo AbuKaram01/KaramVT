@@ -36,11 +36,11 @@ _STATE_SAVE_DELAY_MS = 800
 # The entries of the header-bar menu as (label, application action). The application defines the actions.
 _MENU_ITEMS = [
     ("OCR Settings", "app.ocr-settings"),
-    ("Download Models…", "app.download-models"),
     ("Translation History", "app.history"),
     ("Preferences", "app.preferences"),
     ("Welcome Guide", "app.welcome"),
     ("About", "app.about"),
+    ("Quit", "app.quit"),
 ]
 
 # How long closing waits for a running job to unwind before closing anyway. A model that is still loading cannot

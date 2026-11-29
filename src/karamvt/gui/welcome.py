@@ -220,7 +220,7 @@ class WelcomeDialog(ModelRows, Adw.Dialog):
                                              ("a translation model", config.llm_ready)) if not ready]
         text = (
             f"KaramVT still needs {' and '.join(missing)}. Get {'it' if len(missing) == 1 else 'them'} "
-            "any time from the main menu, under Download Models."
+            "any time in Preferences, under Download Models."
         )
         if self._downloads.active:
             text += (

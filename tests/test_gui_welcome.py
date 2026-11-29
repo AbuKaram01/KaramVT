@@ -129,7 +129,7 @@ def test_the_last_button_says_close_while_models_are_missing_and_closing_saves_t
     dialog._go(2)
     assert dialog._next.get_label() == "Close" and dialog._finish.get_title() == "Almost there"
     assert "a speech recognition model and a translation model" in dialog._finish.get_description()
-    assert "Download Models" in dialog._finish.get_description()
+    assert "in Preferences, under Download Models" in dialog._finish.get_description()
 
     dialog._next.emit("clicked")
     assert pump(1.0, until=lambda: app.welcome_dialog is None)

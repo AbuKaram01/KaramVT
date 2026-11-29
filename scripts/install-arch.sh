@@ -130,9 +130,8 @@ echo "    karamvt-gui"
 echo
 echo "  It should also now appear in your applications menu as \"KaramVT\"."
 echo
-echo "First launch: open the menu and choose Download Models to fetch a Whisper"
-echo "model and a translation model, or open Preferences (Ctrl+,) and point KaramVT"
-echo "at the models you already have."
+echo "First launch: open Preferences (Ctrl+,) and use Download Models to fetch a Whisper"
+echo "model and a translation model, or point KaramVT at the models you already have."
 echo
 echo "Note: after an Arch update moves Python to a new minor version, re-run this"
 echo "script once to rebuild .venv."
