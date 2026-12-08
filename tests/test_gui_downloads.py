@@ -11,6 +11,7 @@ import pytest
 from gui_support import (
     Adw, AppConfig, Gtk, LLMS, NotEnoughSpaceError, PreferencesWindow, RowState, WHISPERS, capture_toasts,
     downloader, env, open_preferences, option_by_key, pump, rows_of, size_label, use_model, walk,
+    toast_action, toast_text,
 )
 
 # --- The menu ---
@@ -211,9 +212,8 @@ def test_a_missing_model_message_carries_a_download_models_button_and_other_mess
 
     *model_toasts, other = toasts
     assert len(model_toasts) == 2
-    assert all(t.get_button_label() == "Download Models" and t.get_action_name() == "app.download-models"
-               for t in model_toasts)
-    assert other.get_button_label() is None and other.get_action_name() is None
+    assert all(toast_action(t) == ("Download Models", "app.download-models") for t in model_toasts)
+    assert toast_action(other) == (None, None)
 
 
 def test_how_a_download_ended_is_shown_in_the_main_window_when_preferences_is_closed(env, downloader):
@@ -221,8 +221,8 @@ def test_how_a_download_ended_is_shown_in_the_main_window_when_preferences_is_cl
     toasts = capture_toasts(window._toast_overlay)
     downloader.release.set()
     app.downloads.start(option_by_key("whisper.large-v3-turbo"))
-    assert pump(2.0, until=lambda: any("downloaded and selected" in t.get_title() for t in toasts))
-    assert [t.get_title() for t in toasts] == ["Whisper Large v3 Turbo downloaded and selected."]
+    assert pump(2.0, until=lambda: any("downloaded and selected" in toast_text(t) for t in toasts))
+    assert [toast_text(t) for t in toasts] == ["Whisper Large v3 Turbo downloaded and selected."]
 
 
 def test_how_a_download_ended_is_shown_in_preferences_when_it_is_open(env, downloader):
@@ -233,7 +233,7 @@ def test_how_a_download_ended_is_shown_in_preferences_when_it_is_open(env, downl
     downloader.release.set()
     app.downloads.start(option_by_key("llm.e4b.q8_k_xl"))
     assert pump(2.0, until=lambda: bool(in_prefs))
-    assert in_prefs[0].get_title() == "Not enough free disk space: 5.0 GB needed, 1.0 GB available."
+    assert toast_text(in_prefs[0]) == "Not enough free disk space: 5.0 GB needed, 1.0 GB available."
     assert in_main == []
 
 
@@ -244,7 +244,7 @@ def test_a_stopped_download_says_so(env, downloader):
     pump(0.2)
     app.downloads.cancel()
     assert pump(2.0, until=lambda: bool(toasts))
-    assert toasts[0].get_title() == "Download stopped. Press Download to continue later."
+    assert toast_text(toasts[0]) == "Download stopped. Press Download to continue later."
 
 
 def test_the_main_menu_has_no_download_models_entry_since_preferences_has_it_and_ends_with_quit(env):
@@ -254,7 +254,7 @@ def test_the_main_menu_has_no_download_models_entry_since_preferences_has_it_and
     entries = [(model.get_item_attribute_value(i, "label", None).get_string(),
                 model.get_item_attribute_value(i, "action", None).get_string()) for i in range(model.get_n_items())]
     assert entries == [
-        ("OCR Settings", "app.ocr-settings"), ("Translation History", "app.history"),
+        ("Translation History", "app.history"), ("OCR Settings", "app.ocr-settings"),
         ("Preferences", "app.preferences"), ("Welcome Guide", "app.welcome"), ("About", "app.about"),
         ("Quit", "app.quit"),
     ]

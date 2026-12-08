@@ -15,7 +15,9 @@ import threading
 from types import SimpleNamespace
 
 import pytest
-from gui_support import Adw, AppConfig, Gtk, capture_toasts, downloader, env, pump, walk
+from gui_support import (
+    Adw, AppConfig, Gtk, capture_toasts, downloader, env, pump, walk, toast_text,
+)
 
 from karamvt.core import tessdata_manager
 from karamvt.core.ocr import OEM_OPTIONS, PSM_OPTIONS, TESS_TOGGLES
@@ -388,11 +390,11 @@ def test_accepting_downloads_the_data_for_that_source_and_says_so_when_it_is_the
     choose_downloaded_source(dialog, "standard")
     dialog._psm_combo.set_selected(PSM_WITH_OSD)
     answer(alerts, "download")
-    assert [(t.get_title(), t.get_timeout()) for t in toasts] == [("Downloading orientation data…", 3)]
+    assert [(toast_text(t), t.get_timeout()) for t in toasts] == [("Downloading orientation data…", 3)]
     assert dialog._osd_download_active
     assert pump(2.0, until=lambda: len(toasts) == 2)
     assert disk.asked == [("standard", tessdata_manager.OSD_CODE)]
-    assert (toasts[1].get_title(), toasts[1].get_timeout()) == ("Orientation data downloaded ✓", 3)
+    assert (toast_text(toasts[1]), toasts[1].get_timeout()) == ("Orientation data downloaded ✓", 3)
     assert not dialog._osd_download_active
 
 
@@ -403,7 +405,7 @@ def test_a_download_that_fails_tells_why_and_can_be_tried_again(dialog, alerts, 
     dialog._psm_combo.set_selected(PSM_WITH_OSD)
     answer(alerts, "download")
     assert pump(2.0, until=lambda: len(toasts) == 2)
-    assert (toasts[1].get_title(), toasts[1].get_timeout()) == (
+    assert (toast_text(toasts[1]), toasts[1].get_timeout()) == (
         "Could not download orientation data: Download failed: HTTP 503", 5,
     )
     assert not dialog._osd_download_active

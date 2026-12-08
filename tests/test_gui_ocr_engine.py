@@ -11,7 +11,9 @@ import threading
 import time
 
 import pytest
-from gui_support import Adw, Gdk, Gtk, capture_toasts, downloader, env, pump, walk
+from gui_support import (
+    Adw, Gdk, Gtk, capture_toasts, downloader, env, pump, walk, toast_text,
+)
 
 from karamvt.core.ocr import EngineStatus
 from karamvt.gui.ocr_engine_row import OcrEngineRow
@@ -70,7 +72,7 @@ def test_copying_puts_the_command_on_the_clipboard_and_says_so(env, system):
     Gdk.Display.get_default().get_clipboard().read_text_async(None, lambda c, r: received.append(c.read_text_finish(r)))
     assert pump(2.0, until=lambda: bool(received))
     assert received == [COMMAND]
-    assert [t.get_title() for t in toasts] == ["Install command copied. Paste it in a terminal."]
+    assert [toast_text(t) for t in toasts] == ["Install command copied. Paste it in a terminal."]
 
 
 def test_on_an_unknown_system_there_is_no_copy_button_and_the_advice_is_general(env, system):

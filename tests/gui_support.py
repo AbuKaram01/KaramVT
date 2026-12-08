@@ -158,6 +158,25 @@ def walk(widget):
         child = child.get_next_sibling()
 
 
+def toast_text(toast) -> str:
+    """The message of a toast: its title, or the text in its custom title (a long message wraps in a label)."""
+    if toast.get_title() is not None:
+        return toast.get_title()
+    return next(w for w in walk(toast.get_custom_title()) if isinstance(w, Gtk.Label)).get_label()
+
+
+def toast_action(toast) -> tuple:
+    """The (label, action name) of the button of a toast, or (None, None).
+
+    A short message has the toast's own button, a long one has a button under the message.
+    """
+    if toast.get_button_label() is not None:
+        return toast.get_button_label(), toast.get_action_name()
+    custom = toast.get_custom_title()
+    button = next((w for w in walk(custom) if isinstance(w, Gtk.Button)), None) if custom is not None else None
+    return (button.get_label(), button.get_action_name()) if button is not None else (None, None)
+
+
 def ready_models(tmp_path):
     """Save a configuration whose Whisper folder and LLM file exist, so that both models count as downloaded."""
     whisper = tmp_path / "whisper"

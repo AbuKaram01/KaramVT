@@ -10,6 +10,7 @@
 import pytest
 from gui_support import (
     Adw, AppConfig, Gdk, Gtk, capture_toasts, downloader, env, option_by_key, pump, use_model, walk,
+    toast_text,
 )
 
 from karamvt.gui.application import APP_ID
@@ -219,7 +220,7 @@ def test_how_a_download_ended_is_shown_inside_the_guide_while_it_is_open(env, do
     downloader.release.set()
     app.downloads.start(option_by_key("whisper.large-v3"))
     assert pump(2.0, until=lambda: bool(in_guide))
-    assert in_guide[0].get_title() == "Whisper Large v3 downloaded and selected." and in_window == []
+    assert toast_text(in_guide[0]) == "Whisper Large v3 downloaded and selected." and in_window == []
 
 
 # --- Details ---

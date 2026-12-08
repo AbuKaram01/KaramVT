@@ -12,7 +12,9 @@ elsewhere, and its pickers and confirmations. The model downloads have their own
 # ruff: noqa: F401, F811
 
 import pytest
-from gui_support import Adw, AppConfig, Gio, GLib, Gtk, capture_toasts, downloader, env, open_preferences, pump, walk
+from gui_support import (
+    Adw, AppConfig, Gio, GLib, Gtk, capture_toasts, downloader, env, open_preferences, pump, walk, toast_text,
+)
 
 from karamvt.core.history import MIN_LIMIT
 from karamvt.core.llm_settings import LLM_PARAMS
@@ -338,7 +340,7 @@ def test_the_history_is_cleared_after_the_user_agrees(prefs, env, dialogs):
     assert app.history.count() == 2 and toasts == []
     prefs._clear_history_button.emit("clicked")
     dialogs.answer("confirm")
-    assert app.history.count() == 0 and [t.get_title() for t in toasts] == ["History cleared"]
+    assert app.history.count() == 0 and [toast_text(t) for t in toasts] == ["History cleared"]
     assert prefs._saved_row.get_subtitle() == "Nothing saved yet" and not prefs._clear_history_button.get_sensitive()
 
 
@@ -365,7 +367,7 @@ def test_the_unfinished_jobs_row_says_whether_there_is_anything_to_clear(prefs, 
     assert prefs._clear_progress_button.get_sensitive()
     toasts = capture_toasts(prefs)
     prefs._clear_progress_button.emit("clicked")
-    assert JobStore().count_files() == 0 and [t.get_title() for t in toasts] == ["Saved progress cleared."]
+    assert JobStore().count_files() == 0 and [toast_text(t) for t in toasts] == ["Saved progress cleared."]
     assert not prefs._clear_progress_button.get_sensitive()
 
 
@@ -379,7 +381,7 @@ def test_saved_progress_is_kept_while_a_video_job_is_running(prefs, env, monkeyp
     monkeypatch.setattr(type(window), "video_job_running", property(lambda _self: True))
     toasts = capture_toasts(prefs)
     prefs._clear_progress_button.emit("clicked")
-    assert [t.get_title() for t in toasts] == ["Can’t clear saved progress while a video job is running."]
+    assert [toast_text(t) for t in toasts] == ["Can’t clear saved progress while a video job is running."]
     assert JobStore().count_files() > 0
 
 
@@ -399,7 +401,7 @@ def test_the_ocr_settings_do_not_open_while_a_text_job_is_running(prefs, env, mo
     monkeypatch.setattr(type(window), "text_job_running", property(lambda _self: True))
     toasts = capture_toasts(prefs)
     button_in(prefs, label="Open").emit("clicked")
-    assert opened == [] and [t.get_title() for t in toasts] == ["OCR Settings are unavailable while a job is running."]
+    assert opened == [] and [toast_text(t) for t in toasts] == ["OCR Settings are unavailable while a job is running."]
 
 
 def test_without_a_window_behind_it_the_ocr_settings_open_and_saved_progress_clears(bare, monkeypatch):
@@ -461,3 +463,13 @@ def test_the_browse_buttons_look_the_same_except_the_one_inside_the_menu(prefs):
     for each in (whisper, llm, folder):
         assert each.get_icon_name() == "folder-open-symbolic" and each.get_valign() == Gtk.Align.CENTER
     assert [b.has_css_class("flat") for b in (whisper, llm, folder)] == [False, False, True]
+
+
+def test_closing_preferences_forgets_it_so_the_next_request_opens_a_new_window(env):
+    app, window = env
+    first = open_preferences(app, window)
+    first.close()
+    pump(0.1)
+    assert app.preferences_window is None  # Not kept: a closed window shown again is "in an inconsistent state".
+    second = open_preferences(app, window)
+    assert second is not first

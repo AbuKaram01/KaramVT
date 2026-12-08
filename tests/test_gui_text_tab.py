@@ -15,7 +15,7 @@ import time
 from types import SimpleNamespace
 
 import pytest
-from gui_support import Gio, GLib, Gtk, downloader, env, pump, ready_models
+from gui_support import Gio, GLib, Gtk, downloader, env, pump, ready_models, walk
 
 from karamvt.config import AppConfig
 from karamvt.core.cancel import OperationCancelled
@@ -331,10 +331,8 @@ def test_while_a_translation_runs_the_button_stops_it_and_the_rest_is_locked(tab
     button = tab._translate_button
     assert button.get_label() == "Stop" and button.get_sensitive()
     assert button.has_css_class("destructive-action") and not button.has_css_class("suggested-action")
-    for locked in (tab._ocr_button, tab._swap_button, tab._clear_button, tab._source_picker, tab._target_picker,
-                   tab._ocr_settings_button):
+    for locked in (tab._ocr_button, tab._swap_button, tab._clear_button, tab._source_picker, tab._target_picker):
         assert not locked.get_sensitive()
-    assert tab._ocr_settings_button.get_tooltip_text() == "OCR Settings — unavailable while a job is running"
     assert tab._spinner.get_visible() and tab.is_busy
     tab._request_stop()
     assert button.get_label() == "Stopping…" and not button.get_sensitive()
@@ -355,10 +353,9 @@ def test_pressing_stop_ends_the_translation_and_everything_is_as_before(tab, mod
     button = tab._translate_button
     assert button.get_label() == "Translate" and button.get_sensitive()
     assert button.has_css_class("suggested-action") and not button.has_css_class("destructive-action")
-    for unlocked in (tab._ocr_button, tab._swap_button, tab._clear_button, tab._source_picker, tab._target_picker,
-                     tab._ocr_settings_button):
+    for unlocked in (tab._ocr_button, tab._swap_button, tab._clear_button, tab._source_picker, tab._target_picker):
         assert unlocked.get_sensitive()
-    assert tab._ocr_settings_button.get_tooltip_text() == "OCR Settings" and not tab._spinner.get_visible()
+    assert not tab._spinner.get_visible()
 
 
 def test_what_had_been_translated_stays_when_the_translation_is_stopped(tab, model):
@@ -390,7 +387,7 @@ def test_closing_the_app_stops_a_translation_but_not_an_ocr_job(tab, model):
     tab._launch_job(lambda _ctx: release.wait(2), on_success=lambda _result: None)
     tab.stop_for_quit()
     assert not tab._stopping and tab._translate_button.get_label() == "Translate"
-    assert not tab._translate_button.get_sensitive() and tab._ocr_settings_button.get_tooltip_text().endswith("running")
+    assert not tab._translate_button.get_sensitive() and not tab._ocr_button.get_sensitive()  # The OCR job runs on.
     release.set()
     finish(tab)
     model.wait_for_stop = True
@@ -628,11 +625,9 @@ def test_a_picture_that_cannot_be_read_is_shown_as_an_error_without_a_notificati
     assert tab._status_label.get_label() == "Error: bad image" and finished == []
 
 
-def test_the_settings_button_opens_the_ocr_settings_over_the_window(tab, monkeypatch):
-    opened = []
-    monkeypatch.setattr(text_tab, "present_ocr_settings", opened.append)
-    tab._ocr_settings_button.emit("clicked")
-    assert opened == [tab.get_root()]
+def test_the_text_tab_has_no_settings_button_since_the_ocr_settings_open_from_the_menu_and_preferences(tab):
+    icons = {w.get_icon_name() for w in walk(tab) if isinstance(w, Gtk.Button)}
+    assert "emblem-system-symbolic" not in icons and "image-x-generic-symbolic" in icons
 
 
 # --- How it looks ---
@@ -647,9 +642,13 @@ def test_the_floating_buttons_sit_in_the_corners_of_their_boxes(tab):
     assert corners[copy] == (Gtk.Align.END, Gtk.Align.END, "Copy translated text", "edit-copy-symbolic")
     assert (tab._clear_button.get_margin_start(), tab._clear_button.get_margin_bottom()) == (8, 8)
     assert (tab._copy_button.get_margin_end(), tab._copy_button.get_margin_bottom()) == (8, 8)
-    for button in (tab._clear_button, tab._copy_button, tab._ocr_button, tab._ocr_settings_button):
+    for button in (tab._clear_button, tab._copy_button, tab._ocr_button):
         assert button.has_css_class("circular")
     assert tab._ocr_button.get_tooltip_text() == "Import from image…"
-    assert tab._ocr_settings_button.get_tooltip_text() == "OCR Settings"
     assert tab._ocr_button.get_icon_name() == "image-x-generic-symbolic"
-    assert tab._ocr_settings_button.get_icon_name() == "emblem-system-symbolic"
+    assert (tab._ocr_button.get_halign(), tab._ocr_button.get_valign()) == (Gtk.Align.START, Gtk.Align.END)
+
+
+def test_the_translate_button_sits_in_the_middle(tab):
+    row = tab._translate_button.get_parent()
+    assert row.get_halign() == Gtk.Align.CENTER and tab._translate_button.get_halign() == Gtk.Align.FILL

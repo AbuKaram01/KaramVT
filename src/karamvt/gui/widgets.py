@@ -15,28 +15,34 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib, GObject, Gtk, Pango
 
 
-# How many characters wide a toast message is before it wraps onto another line.
+# A message with no more characters than this fits an ordinary toast, even in a narrow window, so it is left as one.
+_PLAIN_TOAST_CHARS = 36
+# How many characters wide a longer message is before it wraps onto another line.
 _TOAST_WIDTH_CHARS = 30
 # A message longer than this many characters stays on screen longer, so that it can be read.
 _LONG_TOAST_CHARS = 60
 _LONG_TOAST_SECONDS = 10
-# With an action button beside it, a message longer than this many characters would squeeze the button down to an
-# ellipsis, so the button goes below the message instead.
-_ACTION_BESIDE_CHARS = 30
 
 
 def make_toast(title: str, **properties) -> Adw.Toast:
     """Return a toast that shows the whole of ``title``.
 
-    A plain ``Adw.Toast`` keeps its message on one line and cuts it short with an ellipsis, so a long message (for
-    example one with a file path in it) cannot be read. Here the message wraps onto as many lines as it needs, and a
-    long one stays up longer. A long message with an action button (``button_label`` and ``action_name``) shows the
-    button below the message, because beside it the button would be squeezed down to an ellipsis.
+    An ``Adw.Toast`` keeps its message on one line and cuts it short with an ellipsis, so a long message (for example
+    one with a file path in it) cannot be read. A short message is left as an ordinary toast. A longer one gets a
+    label that wraps onto as many lines as it needs, and stays up longer. Its text is then in the label of the
+    toast's ``custom_title``, because a toast with a custom title has no ``title`` (the tests read either, with
+    ``toast_text`` in ``tests/gui_support.py``).
+
+    A long message with an action button (``button_label`` and ``action_name``) shows the button below the message,
+    because beside it the button would be squeezed down to an ellipsis.
 
     Args:
         title: The message.
         **properties: Further properties of ``Adw.Toast`` (``timeout``, ``button_label``, ``action_name``...).
     """
+    if len(title) <= _PLAIN_TOAST_CHARS:
+        return Adw.Toast(title=title, **properties)
+
     label = Gtk.Label(
         label=title, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, max_width_chars=_TOAST_WIDTH_CHARS, xalign=0,
         # Without this the label asks for the narrowest width that fits its text, which wraps even a short message.
@@ -46,21 +52,20 @@ def make_toast(title: str, **properties) -> Adw.Toast:
     if len(title) > _LONG_TOAST_CHARS:
         properties.setdefault("timeout", _LONG_TOAST_SECONDS)
 
-    button_label = properties.get("button_label")
-    below = button_label if button_label and len(title) > _ACTION_BESIDE_CHARS else None
-    if below:
-        action_name = properties.pop("action_name", None)
-        properties.pop("button_label")
-        button = Gtk.Button(label=below, halign=Gtk.Align.START, css_classes=["flat"])
-        if action_name:
-            button.set_action_name(action_name)
-        column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        column.append(label)
-        column.append(button)
-        toast = Adw.Toast(title=title, custom_title=column, **properties)
-        button.connect("clicked", lambda _button: toast.dismiss())
-        return toast
-    return Adw.Toast(title=title, custom_title=label, **properties)
+    button_label = properties.pop("button_label", None)
+    if not button_label:
+        return Adw.Toast(custom_title=label, **properties)
+
+    action_name = properties.pop("action_name", None)
+    button = Gtk.Button(label=button_label, halign=Gtk.Align.START, css_classes=["flat"])
+    if action_name:
+        button.set_action_name(action_name)
+    column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+    column.append(label)
+    column.append(button)
+    toast = Adw.Toast(custom_title=column, **properties)
+    button.connect("clicked", lambda _button: toast.dismiss())
+    return toast
 
 
 def confirm(
@@ -181,8 +186,8 @@ def show_full_choices(row: Adw.ComboRow) -> None:
     """Make ``row`` show every choice in full, in its drop-down list and as the chosen value in the row.
 
     The list of an ``Adw.ComboRow`` cuts a choice that is longer than about twenty characters short with an
-    ellipsis (\"Transcribe only (same la…\"), so the user cannot read what the choice is. Here a longer choice wraps onto
-    a second line instead, and the tick that marks the chosen one is kept.
+    ellipsis ("Transcribe only (same la…"), so the user cannot read what the choice is. Here a longer choice wraps
+    onto a second line instead, and the tick that marks the chosen one is kept.
 
     The chosen value in the row is cut short too when the row has a long title or description beside it ("Def…" for
     "Default"). Here the value keeps the room it needs and the title and description, which wrap, give way instead.

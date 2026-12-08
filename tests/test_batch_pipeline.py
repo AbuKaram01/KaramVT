@@ -22,6 +22,7 @@ from karamvt.core.checkpoint import JobStore, TRANSCRIPT_UNIT, model_signature, 
 from karamvt.core.languages import LANGUAGES
 from karamvt.core.llm_settings import sampling_from_config
 from karamvt.core.models import Caption, OutputFormat
+from karamvt.core.pipelines import LIVE_LINE_PREFIX, progress_bar_line
 
 LATER_THAN_A_MONTH = 31 * 86400
 SAVED = "Using the saved transcription (4 segments, English) — skipping speech recognition."
@@ -103,7 +104,9 @@ def test_a_video_is_transcribed_translated_and_saved_beside_itself(pipelines, fa
     assert all(f"[ar] {text}" in output for text in ("Hello there", "How are you", "Goodbye", "See you"))
     assert log[0] == "Video file detected — starting transcription..."
     assert "Translating 4 segments  (English → Arabic) ..." in log
-    assert lines_of(log, "  Processed") == [f"  Processed {i}/4" for i in range(1, 5)]
+    # One progress bar that moves, shown from the start, instead of a line for every translated segment.
+    assert lines_of(log, "  Processed") == []
+    assert lines_of(log, LIVE_LINE_PREFIX) == [LIVE_LINE_PREFIX + "  " + progress_bar_line(i, 4) for i in range(5)]
     assert log[-1] == "\nProcess Completed Successfully!"
     assert percents == pytest.approx([0.0, *steps(1)])
     assert store.count_files() == 0  # The job is complete, so its saved progress has served its purpose.
@@ -707,3 +710,11 @@ def test_a_job_whose_progress_cannot_be_saved_still_finishes_and_says_so_once(
     log, _percents = run(pipelines, [video(tmp_path)], "en", ["ar"], config, JobStore(blocker / "resume"))
     assert len(lines_of(log, "Warning: couldn't save progress (")) == 1
     assert "[ar] See you" in read(tmp_path / "talk_ar.srt") and log[-1] == "\nProcess Completed Successfully!"
+
+
+def test_the_progress_bar_shows_how_much_is_done_in_one_line():
+    assert progress_bar_line(0, 200) == "[" + "░" * 24 + "]    0%  ·  0/200"
+    assert progress_bar_line(100, 200) == "[" + "█" * 12 + "░" * 12 + "]   50%  ·  100/200"
+    assert progress_bar_line(200, 200) == "[" + "█" * 24 + "]  100%  ·  200/200"
+    assert progress_bar_line(0, 0).startswith("[" + "░" * 24 + "]")  # Nothing to translate: an empty bar, no error.
+    assert progress_bar_line(5, 3).startswith("[" + "█" * 24 + "]")  # Never longer than the bar.

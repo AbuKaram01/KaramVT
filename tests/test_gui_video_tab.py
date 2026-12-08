@@ -19,6 +19,7 @@ from karamvt.core.cancel import OperationCancelled
 from karamvt.core.checkpoint import JobStore, ResumeReport, UnitStatus
 from karamvt.core.languages import language_for_code
 from karamvt.core.models import OutputFormat
+from karamvt.core.pipelines import LIVE_LINE_PREFIX
 from karamvt.gui.tabs import video_tab
 
 HINT = "Video, or a .srt / .vtt subtitle file to translate"
@@ -759,3 +760,18 @@ def test_the_log_gets_a_line_for_every_message(tab):
     tab._append_log("two")
     start, end = tab._log_buffer.get_bounds()
     assert tab._log_buffer.get_text(start, end, False) == "one\ntwo\n"
+
+
+def log_text(tab) -> str:
+    return tab._log_buffer.get_text(*tab._log_buffer.get_bounds(), False)
+
+
+def test_a_live_line_replaces_the_one_before_it_in_the_log_and_any_other_line_ends_it(tab):
+    tab._append_log("Translating 3 segments")
+    for done in range(3):
+        tab._append_log(LIVE_LINE_PREFIX + f"bar {done}")
+    assert log_text(tab) == "Translating 3 segments\nbar 2\n"
+    tab._append_log("Saving subtitles")
+    tab._append_log(LIVE_LINE_PREFIX + "next bar")  # The next one starts a line of its own.
+    tab._append_log(LIVE_LINE_PREFIX + "next bar, further")
+    assert log_text(tab) == "Translating 3 segments\nbar 2\nSaving subtitles\nnext bar, further\n"

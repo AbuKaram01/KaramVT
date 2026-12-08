@@ -17,6 +17,7 @@ import pytest
 from gui_support import (
     Adw, AppConfig, Gtk, MainWindow, capture_toasts, downloader, env, fake_translation, open_preferences, pump,
     ready_models, run_text_job, walk,
+    toast_text,
 )
 
 from karamvt.core.cancel import OperationCancelled
@@ -417,7 +418,7 @@ def test_use_again_waits_while_a_translation_is_running(env):
     pump(0.2)
     assert window._text_tab._get_buffer_text(window._text_tab._input_buffer) == "typing something else"
     assert window._history_dialog is dialog  # Still open: nothing happened.
-    assert [toast.get_title() for toast in toasts] == ["Wait for the current text job to finish first."]
+    assert [toast_text(toast) for toast in toasts] == ["Wait for the current text job to finish first."]
     window._text_tab.is_busy = False
 
 
@@ -513,7 +514,7 @@ def test_deleting_one_translation_removes_it_from_the_list_and_the_history(env):
     assert titles_of(dialog) == ["Sentence 2", "Sentence 0"]
     assert [entry.source_text for entry in app.history.find()] == ["Sentence 2", "Sentence 0"]
     assert dialog._title.get_subtitle() == "2 translations"
-    assert [toast.get_title() for toast in toasts] == ["Translation deleted"] and toasts[0].get_button_label() == "Undo"
+    assert [toast_text(toast) for toast in toasts] == ["Translation deleted"] and toasts[0].get_button_label() == "Undo"
 
 
 def test_undoing_a_deletion_puts_the_translation_back_where_it_was(env):
@@ -595,7 +596,7 @@ def test_clearing_deletes_everything_and_shows_the_empty_page(env):
     pump(0.2)
     assert app.history.count() == 0 and rows_of(dialog) == []
     assert shown_page(dialog) == "empty" and not dialog._clear_button.get_sensitive()
-    assert [toast.get_title() for toast in toasts] == ["History cleared"]
+    assert [toast_text(toast) for toast in toasts] == ["History cleared"]
 
 
 def test_clearing_while_a_search_is_on_clears_the_search_too(env):
@@ -730,7 +731,7 @@ def test_clearing_from_preferences_asks_first_and_then_deletes_everything(env):
     pump(0.2)
     assert app.history.count() == 0
     assert prefs._saved_row.get_subtitle() == "Nothing saved yet" and not prefs._clear_history_button.get_sensitive()
-    assert [toast.get_title() for toast in toasts] == ["History cleared"]
+    assert [toast_text(toast) for toast in toasts] == ["History cleared"]
 
 
 def test_preferences_opened_without_a_history_has_the_settings_but_no_saved_row(env):
