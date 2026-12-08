@@ -31,6 +31,27 @@ ProgressCallback = Callable[[str], None]
 # Receives the overall progress of the job as a fraction between 0.0 and 1.0.
 PercentCallback = Callable[[float], None]
 
+# A message that starts with this character is a "live line": a display that keeps a log replaces the previous live
+# line with it instead of adding a line below, so a long loop shows one line that moves instead of hundreds.
+# Any other message ends the live line, which stays in the log as it was last shown.
+LIVE_LINE_PREFIX = "\r"
+
+# How many characters wide the bar of a live progress line is.
+_BAR_WIDTH = 24
+
+
+def progress_bar_line(done: int, total: int, width: int = _BAR_WIDTH) -> str:
+    """Return a one-line text progress bar such as ``[████████░░░░░░░░]  50%  ·  100/200``.
+
+    Args:
+        done: How many items are finished.
+        total: How many items there are; zero shows an empty bar.
+        width: The number of characters between the brackets.
+    """
+    fraction = min(max(done / total, 0.0), 1.0) if total > 0 else 0.0
+    filled = int(fraction * width)
+    return f"[{'█' * filled}{'░' * (width - filled)}]  {int(fraction * 100):>3d}%  ·  {done}/{total}"
+
 
 def _default_percent(_: float) -> None:
     """Ignore the progress fraction; used when the caller does not report one."""
@@ -486,6 +507,9 @@ class BatchPipeline:
         # The previous line is passed to the model as context, so that a resumed job picks up with the same context
         # an uninterrupted one would have.
         previous_translation: Optional[str] = captions[start - 1].text if start else None
+        if start < total:
+            # The bar is on screen from the start, at the real position when a stopped job is continued.
+            self._show_bar(start, total)
         for index in range(start, total):
             # Checked per segment, so Stop takes effect within one subtitle line.
             # The line just translated is already journaled; nothing is lost.
@@ -495,8 +519,12 @@ class BatchPipeline:
             )
             previous_translation = captions[index].text
             journal.append(index, captions[index].text)
-            self.on_progress(f"  Processed {index + 1}/{total}")
+            self._show_bar(index + 1, total)
             self.on_percent((self._units_done + (index + 1) / total) / self._units_total)
+
+    def _show_bar(self, done: int, total: int) -> None:
+        """Show how many segments are translated as one line that is updated in place (see LIVE_LINE_PREFIX)."""
+        self.on_progress(LIVE_LINE_PREFIX + "  " + progress_bar_line(done, total))
 
     # --- Output path resolution ---
 

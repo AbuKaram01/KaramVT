@@ -7,7 +7,7 @@ Wraps pytesseract, which itself starts the system ``tesseract`` program. It is n
 ``tesseract-ocr`` system package (and per-language data packages) to be installed. See the README for the exact
 package names.
 
-Everything the user can tune lives in the gear button's "OCR Settings" dialog (gui/ocr_settings_dialog.py) and is
+Everything the user can tune lives in the "OCR Settings" dialog (gui/ocr_settings_dialog.py) and is
 stored on AppConfig. This module runs Tesseract. The available choices (PSM_OPTIONS, OEM_OPTIONS, TESS_TOGGLES) and the
 conversion of saved values into a command line are in ocr_options.py.
 """

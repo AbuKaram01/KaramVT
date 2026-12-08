@@ -31,7 +31,6 @@ from ...core.text_translation import MAX_INPUT_CHARS, TextTranslationEngine, loa
 from ...core.ui_state import TextState
 from ..formatting import short_error
 from ..language_picker import LanguagePickerButton
-from ..ocr_settings_dialog import present_ocr_settings
 from ..text_worker import TextJobWorker
 from ..widgets import chosen_path, filter_list, set_css_class, start_in
 
@@ -218,26 +217,16 @@ class TextTabView(Adw.Bin):
         overlay.add_overlay(self._build_char_count_badge())
         return column
 
-    def _build_ocr_controls(self) -> Gtk.Box:
-        """Build the import-from-image button and its OCR-settings gear.
+    def _build_ocr_controls(self) -> Gtk.Button:
+        """Build the import-from-image button.
 
-        Both float inside the input box (bottom-left corner) instead of sitting below it as a separate labelled
-        button. The gear sits next to the import button because it opens that button's OCR settings.
+        It floats inside the input box (bottom-left corner) instead of sitting below it as a separate labelled
+        button. The OCR settings are not duplicated here: they open from the main menu and from Preferences.
         """
-        controls = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        controls.set_halign(Gtk.Align.START)
-        controls.set_valign(Gtk.Align.END)
-        controls.set_margin_start(_TEXT_MARGIN)
-        controls.set_margin_bottom(_TEXT_MARGIN)
-        self._ocr_button = _circular_button(
-            "image-x-generic-symbolic", "Import from image\u2026", self._on_import_image_clicked,
+        self._ocr_button = _corner_button(
+            "image-x-generic-symbolic", "Import from image\u2026", self._on_import_image_clicked, left=True,
         )
-        self._ocr_settings_button = _circular_button(
-            "emblem-system-symbolic", "OCR Settings", self._on_ocr_settings_clicked,
-        )
-        controls.append(self._ocr_button)
-        controls.append(self._ocr_settings_button)
-        return controls
+        return self._ocr_button
 
     def _build_char_count_badge(self) -> Gtk.Box:
         """Build the "n / limit" character counter as a small pill badge floating in the input box's corner.
@@ -277,10 +266,8 @@ class TextTabView(Adw.Bin):
         return column
 
     def _build_actions(self) -> Gtk.Box:
-        """Build the row with the Translate button (Import from image lives inside the input box)."""
-        actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        # The expanding spacer keeps Translate pinned to the end of the row.
-        actions.append(Gtk.Box(hexpand=True))
+        """Build the row with the Translate button, centred (Import from image lives inside the input box)."""
+        actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8, halign=Gtk.Align.CENTER)
         self._translate_button = Gtk.Button(label="Translate")
         self._translate_button.add_css_class("suggested-action")
         self._translate_button.add_css_class("pill")
@@ -370,9 +357,6 @@ class TextTabView(Adw.Bin):
             self._source_picker.set_selected(result.detected_language.name)
         if (message := _ocr_toast(result)) is not None:
             self.emit("toast-requested", message)
-
-    def _on_ocr_settings_clicked(self, _button: Gtk.Button) -> None:
-        present_ocr_settings(self.get_root())
 
     def _on_translate_clicked(self, _button: Gtk.Button) -> None:
         request = self._prepare_translation()
@@ -608,16 +592,11 @@ class TextTabView(Adw.Bin):
         # While a job runs these would corrupt it: swapping or clearing moves or erases the very text the job is
         # reading or filling in (the translation streams into the output box), and changing the languages midway
         # would make the result not match what the pickers show. Copy stays available, because copying a partial
-        # result is harmless. The OCR settings are locked too: changing engine settings under a running OCR job
-        # would make the result not match what the dialog shows.
+        # result is harmless.
         for locked_while_busy in (
             self._ocr_button, self._swap_button, self._clear_button, self._source_picker, self._target_picker,
-            self._ocr_settings_button,
         ):
             locked_while_busy.set_sensitive(not busy)
-        self._ocr_settings_button.set_tooltip_text(
-            "OCR Settings" if not busy else "OCR Settings \u2014 unavailable while a job is running"
-        )
         self._spinner.set_visible(busy)
         if busy:
             self._spinner.start()

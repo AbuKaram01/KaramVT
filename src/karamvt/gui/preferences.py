@@ -24,7 +24,10 @@ from ..core.models import ProcessingDevice
 from ..services import DownloadManager
 from .model_downloads import ModelDownloadGroup
 from .ocr_settings_dialog import present_ocr_settings
-from .widgets import browse_button, button_row, confirm, flat_button, pick_file, pick_folder, set_css_class
+from .widgets import (
+    browse_button, button_row, confirm, flat_button, make_toast, pick_file, pick_folder, set_css_class,
+    show_full_choices,
+)
 
 # The order of the entries in the processing device row.
 _DEVICE_ORDER = [ProcessingDevice.AUTO, ProcessingDevice.CPU, ProcessingDevice.GPU]
@@ -166,6 +169,7 @@ class PreferencesWindow(Adw.PreferencesWindow):
             subtitle="Auto uses a GPU when a CUDA-capable one is detected, otherwise CPU",
         )
         self._device_row.set_model(Gtk.StringList.new([d.label for d in _DEVICE_ORDER]))
+        show_full_choices(self._device_row)
         self._device_row.set_selected(_DEVICE_ORDER.index(self._saved_device()))
         group.add(self._device_row)
 
@@ -274,8 +278,8 @@ class PreferencesWindow(Adw.PreferencesWindow):
     def _add_ocr_group(self, page: Adw.PreferencesPage) -> None:
         group = Adw.PreferencesGroup(title="OCR (Import from Image)")
         page.add(group)
-        # The OCR controls live in one place, the same dialog the gear button in the Text tab opens, instead of
-        # being duplicated here.
+        # The OCR controls live in one place, the OCR Settings dialog (also in the main menu), instead of being
+        # duplicated here.
         group.add(button_row(
             "OCR Settings", flat_button("Open", self._on_open_ocr_clicked), activatable=True,
             subtitle="Language source, engine mode and page layout for importing text from images",
@@ -378,7 +382,7 @@ class PreferencesWindow(Adw.PreferencesWindow):
     def _clear_history(self) -> None:
         self._history.clear()
         self._update_saved_row()
-        self.add_toast(Adw.Toast(title="History cleared"))
+        self.add_toast(make_toast(title="History cleared"))
 
     # --- Saved progress ---
 
@@ -422,11 +426,11 @@ class PreferencesWindow(Adw.PreferencesWindow):
 
     def _on_clear_progress_clicked(self, _button: Gtk.Button) -> None:
         if self._a_job_is_running("video"):
-            self.add_toast(Adw.Toast(title="Can’t clear saved progress while a video job is running."))
+            self.add_toast(make_toast(title="Can’t clear saved progress while a video job is running."))
             return
         JobStore().clear_all()
         self._update_resume_row()
-        self.add_toast(Adw.Toast(title="Saved progress cleared."))
+        self.add_toast(make_toast(title="Saved progress cleared."))
 
     # --- OCR and sampling ---
 
@@ -434,7 +438,7 @@ class PreferencesWindow(Adw.PreferencesWindow):
         # Open the dialog over this window, not the main window behind it, where it would be hidden. The same rule
         # applies as elsewhere: no changes while a job is running.
         if self._a_job_is_running("text"):
-            self.add_toast(Adw.Toast(title="OCR Settings are unavailable while a job is running."))
+            self.add_toast(make_toast(title="OCR Settings are unavailable while a job is running."))
             return
         present_ocr_settings(self)
 

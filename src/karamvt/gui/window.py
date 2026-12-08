@@ -28,6 +28,7 @@ from .history_dialog import HistoryDialog
 from .model_downloads import model_name
 from .tabs.text_tab import TextTabView
 from .tabs.video_tab import VideoTabView
+from .widgets import make_toast
 
 
 # A change is written this long after the last one, so typing or resizing does not write the file on every step.
@@ -35,8 +36,8 @@ _STATE_SAVE_DELAY_MS = 800
 
 # The entries of the header-bar menu as (label, application action). The application defines the actions.
 _MENU_ITEMS = [
-    ("OCR Settings", "app.ocr-settings"),
     ("Translation History", "app.history"),
+    ("OCR Settings", "app.ocr-settings"),
     ("Preferences", "app.preferences"),
     ("Welcome Guide", "app.welcome"),
     ("About", "app.about"),
@@ -163,7 +164,7 @@ class MainWindow(Adw.ApplicationWindow):
 
     def show_toast(self, message: str) -> None:
         """Show a short message at the bottom of the window."""
-        self._toast_overlay.add_toast(Adw.Toast(title=message))
+        self._toast_overlay.add_toast(make_toast(title=message))
 
     # --- Remembering where the user left off ---
 
@@ -283,11 +284,11 @@ class MainWindow(Adw.ApplicationWindow):
     # --- Handlers ---
 
     def _on_toast_requested(self, _sender, message: str) -> None:
-        toast = Adw.Toast(title=message)
         if is_model_problem(message):
             # A missing or moved model: offer the way to get one, right on the message.
-            toast.set_button_label("Download Models")
-            toast.set_action_name("app.download-models")
+            toast = make_toast(message, button_label="Download Models", action_name="app.download-models")
+        else:
+            toast = make_toast(message)
         self._toast_overlay.add_toast(toast)
 
     def _on_job_finished(self, _tab, title: str, body: str, notification_id: str) -> None:
@@ -296,9 +297,9 @@ class MainWindow(Adw.ApplicationWindow):
     def _on_download_event(self, event: DownloadEvent) -> None:
         name = model_name(event.option)
         if event.kind is DownloadEventKind.FINISHED:
-            toast = Adw.Toast(title=f"{name} downloaded and selected.")
+            toast = make_toast(title=f"{name} downloaded and selected.")
         elif event.kind is DownloadEventKind.CANCELLED:
-            toast = Adw.Toast(title="Download stopped. Press Download to continue later.")
+            toast = make_toast(title="Download stopped. Press Download to continue later.")
         elif event.kind is DownloadEventKind.FAILED:
             error = event.error
             if isinstance(error, NotEnoughSpaceError):
@@ -306,7 +307,7 @@ class MainWindow(Adw.ApplicationWindow):
                          f"{size_label(error.available)} available.")
             else:
                 title = f"Download failed: {error}"
-            toast = Adw.Toast(title=title, timeout=10)
+            toast = make_toast(title=title, timeout=10)
         else:
             return
         # The welcome guide and Preferences sit on top of this window: show the message where the user is looking.

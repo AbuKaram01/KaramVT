@@ -38,7 +38,7 @@ from ..core.catalog import LLM_FAMILIES, WHISPERS, ModelKind, ModelOption, llms_
 from ..core.downloads import DownloadProgress
 from ..services import DownloadBusyError, DownloadEvent, DownloadEventKind, DownloadManager, use_model
 from .formatting import size_label
-from .widgets import confirm
+from .widgets import confirm, make_toast
 
 # Width in pixels of the download progress bar.
 _PROGRESS_WIDTH = 110
@@ -249,7 +249,7 @@ class ModelRows:
         try:
             self._downloads.start(option)
         except DownloadBusyError:
-            self._parent.add_toast(Adw.Toast(title="Another download is already running."))
+            self._parent.add_toast(make_toast(title="Another download is already running."))
 
     def _use(self, option: ModelOption) -> None:
         use_model(option)

@@ -24,6 +24,7 @@ from gi.repository import Adw, Gdk, Gtk
 
 from ..core.ocr import EngineStatus, check_engine, engine_install_command
 from .dispatch import run_on_main_thread
+from .widgets import make_toast
 
 # Shown at the start of every "cannot be used" message.
 _WHY = "Needed to read text from images."
@@ -149,4 +150,4 @@ class OcrEngineRow(Adw.ActionRow):
         if self._command is None:
             return
         Gdk.Display.get_default().get_clipboard().set(self._command)
-        self._add_toast(Adw.Toast(title="Install command copied. Paste it in a terminal."))
+        self._add_toast(make_toast(title="Install command copied. Paste it in a terminal."))

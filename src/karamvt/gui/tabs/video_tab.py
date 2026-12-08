@@ -23,7 +23,7 @@ from ...config import AppConfig
 from ...core.checkpoint import JobStore, ResumeReport
 from ...core.languages import Language, available_language_names, resolve_language, speech_language_names
 from ...core.models import SUBTITLE_EXTENSIONS, OutputFormat
-from ...core.pipelines import BatchPipeline, OutputNames, batch_output_path
+from ...core.pipelines import LIVE_LINE_PREFIX, BatchPipeline, OutputNames, batch_output_path
 from ...core.ui_state import VideoState
 from ..formatting import resume_summary, short_error, video_done_notice
 from ..language_picker import LanguagePickerButton
@@ -200,6 +200,8 @@ class VideoTabView(Adw.Bin):
         self._worker: PipelineWorker | None = None
         self.is_busy = False
         self._stopping = False
+        # Start of the live progress line at the end of the log while one is being updated, otherwise None.
+        self._live_line_mark: Gtk.TextMark | None = None
         # How many files the job being started covers, for the notification when it ends.
         self._job_files = 0
 
@@ -585,6 +587,7 @@ class VideoTabView(Adw.Bin):
 
     def _launch_job(self, factory) -> None:
         """Start the pipeline built by ``factory`` on a worker thread and route its signals back to this tab."""
+        self._end_live_line()
         self._log_buffer.set_text("")
         self._set_busy(True)
 
@@ -643,8 +646,28 @@ class VideoTabView(Adw.Bin):
         return self._mode_row.get_selected() == _TRANSLATE_MODE
 
     def _append_log(self, message: str) -> None:
-        end_iter = self._log_buffer.get_end_iter()
-        self._log_buffer.insert(end_iter, message + "\n")
+        """Add a line to the log; a live line (see ``LIVE_LINE_PREFIX``) replaces the previous live line instead."""
+        if message.startswith(LIVE_LINE_PREFIX):
+            self._set_live_line(message[len(LIVE_LINE_PREFIX):])
+            return
+        self._end_live_line()
+        self._log_buffer.insert(self._log_buffer.get_end_iter(), message + "\n")
+
+    def _set_live_line(self, text: str) -> None:
+        """Show ``text`` as the last line of the log, in place of the live line shown before it, if any."""
+        buffer = self._log_buffer
+        if self._live_line_mark is None:
+            # Left gravity: the mark stays at the start of the line when the text is replaced.
+            self._live_line_mark = buffer.create_mark(None, buffer.get_end_iter(), True)
+        else:
+            buffer.delete(buffer.get_iter_at_mark(self._live_line_mark), buffer.get_end_iter())
+        buffer.insert(buffer.get_end_iter(), text + "\n")
+
+    def _end_live_line(self) -> None:
+        """Stop updating the live line: it stays in the log as it was last shown, and the next one is a new line."""
+        if self._live_line_mark is not None:
+            self._log_buffer.delete_mark(self._live_line_mark)
+            self._live_line_mark = None
 
     def _set_busy(self, busy: bool) -> None:
         self.is_busy = busy

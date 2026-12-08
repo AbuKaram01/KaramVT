@@ -1,10 +1,10 @@
 # SPDX-FileCopyrightText: 2026 AbuKaram01
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""The "OCR Settings" dialog behind the gear button.
+"""The "OCR Settings" dialog.
 
-Opened from the gear next to the "Import from image" button in the Text tab (and from a row in Preferences). It
-holds everything about how Tesseract reads an imported image:
+Opened from the main menu (and from a row in Preferences). It holds everything about how Tesseract reads an
+imported image:
 
 * Tesseract: whether the program itself is installed, and how to install it when it is not.
 * Language data: where language files come from (System or a downloaded quality tier) and the per-language
@@ -38,7 +38,7 @@ from ..core.ocr_options import (
 )
 from .language_manager_dialog import LanguageManagerDialog
 from .ocr_engine_row import OcrEngineRow
-from .widgets import button_row, combo_row, flat_button
+from .widgets import button_row, combo_row, flat_button, make_toast
 
 # Parallel lists for the language source row, indexed by the selected position: "system" first, then one entry per
 # downloaded quality tier.
@@ -56,7 +56,7 @@ _PSM_DESCRIPTIONS = [description for _value, _label, description in PSM_OPTIONS]
 # Delay in milliseconds after the last keystroke before the custom parameters are saved.
 _SAVE_CUSTOM_AFTER_MS = 500
 
-# The one OCR Settings dialog currently open, if any. Several entry points (the gear button, Preferences) lead here,
+# The one OCR Settings dialog currently open, if any. Several entry points (the main menu, Preferences) lead here,
 # so this stops a second copy from stacking on top of the first.
 _open_dialog: "OcrSettingsDialog | None" = None
 
@@ -375,7 +375,7 @@ class OcrSettingsDialog(Adw.PreferencesDialog):
         if response != "download" or self._osd_download_active:
             return
         self._osd_download_active = True
-        self.add_toast(Adw.Toast(title="Downloading orientation data\u2026", timeout=3))
+        self.add_toast(make_toast(title="Downloading orientation data\u2026", timeout=3))
         threading.Thread(target=self._download_osd, args=(source,), daemon=True).start()
 
     def _download_osd(self, source: str) -> None:
@@ -390,7 +390,7 @@ class OcrSettingsDialog(Adw.PreferencesDialog):
     def _on_osd_download_done(self, error: str | None) -> bool:
         self._osd_download_active = False
         if error:
-            self.add_toast(Adw.Toast(title=f"Could not download orientation data: {error}", timeout=5))
+            self.add_toast(make_toast(title=f"Could not download orientation data: {error}", timeout=5))
         else:
-            self.add_toast(Adw.Toast(title="Orientation data downloaded \u2713", timeout=3))
+            self.add_toast(make_toast(title="Orientation data downloaded \u2713", timeout=3))
         return False

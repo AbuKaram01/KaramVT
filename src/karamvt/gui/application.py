@@ -162,9 +162,8 @@ class KaramVTApplication(Adw.Application):
     def _on_ocr_settings_action(self, *_args) -> None:
         """Open the OCR settings dialog, unless a text job is running.
 
-        This is the one entry point for the main menu and the Preferences row. The Text tab's gear button is already
-        locked while a job runs, so it can open the dialog directly. The same rule applies here: the OCR engine is
-        not changed in the middle of a job.
+        This is the one entry point for the main menu. The Preferences row has its own handler with the same rule:
+        the OCR engine is not changed in the middle of a job.
         """
         from .ocr_settings_dialog import present_ocr_settings
 
@@ -182,9 +181,18 @@ class KaramVTApplication(Adw.Application):
             prefs = PreferencesWindow(
                 transient_for=self.props.active_window, downloads=self.downloads, history=self.history,
             )
-            prefs.connect("destroy", lambda _window: setattr(self, "preferences_window", None))
+            # Forgotten when it is closed, not on "destroy": GTK 4 does not send that signal while this object still
+            # holds the window. The closed window would stay here, and the next "Preferences" would present a window
+            # that is already destroyed, which GTK warns leaves it "in an inconsistent state" (a window that
+            # does not respond).
+            prefs.connect("close-request", self._on_preferences_close_request)
             self.preferences_window = prefs
         return self.preferences_window
+
+    def _on_preferences_close_request(self, _window) -> bool:
+        """Forget the Preferences window, so that the next request opens a new one. Does not stop the close."""
+        self.preferences_window = None
+        return False
 
     def _on_preferences_action(self, *_args) -> None:
         self._open_preferences().present()

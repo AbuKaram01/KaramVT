@@ -12,7 +12,55 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gio, GLib, Gtk
+from gi.repository import Adw, Gio, GLib, GObject, Gtk, Pango
+
+
+# How many characters wide a toast message is before it wraps onto another line.
+_TOAST_WIDTH_CHARS = 30
+# A message longer than this many characters stays on screen longer, so that it can be read.
+_LONG_TOAST_CHARS = 60
+_LONG_TOAST_SECONDS = 10
+# With an action button beside it, a message longer than this many characters would squeeze the button down to an
+# ellipsis, so the button goes below the message instead.
+_ACTION_BESIDE_CHARS = 30
+
+
+def make_toast(title: str, **properties) -> Adw.Toast:
+    """Return a toast that shows the whole of ``title``.
+
+    A plain ``Adw.Toast`` keeps its message on one line and cuts it short with an ellipsis, so a long message (for
+    example one with a file path in it) cannot be read. Here the message wraps onto as many lines as it needs, and a
+    long one stays up longer. A long message with an action button (``button_label`` and ``action_name``) shows the
+    button below the message, because beside it the button would be squeezed down to an ellipsis.
+
+    Args:
+        title: The message.
+        **properties: Further properties of ``Adw.Toast`` (``timeout``, ``button_label``, ``action_name``...).
+    """
+    label = Gtk.Label(
+        label=title, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, max_width_chars=_TOAST_WIDTH_CHARS, xalign=0,
+        # Without this the label asks for the narrowest width that fits its text, which wraps even a short message.
+        natural_wrap_mode=Gtk.NaturalWrapMode.NONE,
+    )
+    label.add_css_class("heading")      # Bold, like the title of an ordinary toast.
+    if len(title) > _LONG_TOAST_CHARS:
+        properties.setdefault("timeout", _LONG_TOAST_SECONDS)
+
+    button_label = properties.get("button_label")
+    below = button_label if button_label and len(title) > _ACTION_BESIDE_CHARS else None
+    if below:
+        action_name = properties.pop("action_name", None)
+        properties.pop("button_label")
+        button = Gtk.Button(label=below, halign=Gtk.Align.START, css_classes=["flat"])
+        if action_name:
+            button.set_action_name(action_name)
+        column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        column.append(label)
+        column.append(button)
+        toast = Adw.Toast(title=title, custom_title=column, **properties)
+        button.connect("clicked", lambda _button: toast.dismiss())
+        return toast
+    return Adw.Toast(title=title, custom_title=label, **properties)
 
 
 def confirm(
@@ -125,6 +173,61 @@ def flat_button(label: str, on_clicked: Callable[[Gtk.Button], None]) -> Gtk.But
     return button
 
 
+# How many characters wide a choice in the drop-down list of a combo row is before it wraps onto a second line.
+_CHOICE_WIDTH_CHARS = 36
+
+
+def show_full_choices(row: Adw.ComboRow) -> None:
+    """Make ``row`` show every choice in full, in its drop-down list and as the chosen value in the row.
+
+    The list of an ``Adw.ComboRow`` cuts a choice that is longer than about twenty characters short with an
+    ellipsis (\"Transcribe only (same la…\"), so the user cannot read what the choice is. Here a longer choice wraps onto
+    a second line instead, and the tick that marks the chosen one is kept.
+
+    The chosen value in the row is cut short too when the row has a long title or description beside it ("Def…" for
+    "Default"). Here the value keeps the room it needs and the title and description, which wrap, give way instead.
+    """
+    factory = Gtk.SignalListItemFactory()
+    factory.connect("setup", _setup_choice)
+    factory.connect("bind", _bind_choice)
+    factory.connect("unbind", _unbind_choice)
+    row.set_list_factory(factory)
+
+    shown = Gtk.SignalListItemFactory()
+    shown.connect("setup", lambda _factory, item: item.set_child(Gtk.Label(xalign=1)))
+    shown.connect("bind", lambda _factory, item: item.get_child().set_label(item.get_item().get_string()))
+    row.set_factory(shown)
+
+
+def _setup_choice(_factory: Gtk.SignalListItemFactory, item: Gtk.ListItem) -> None:
+    box = Gtk.Box(spacing=12)
+    label = Gtk.Label(
+        xalign=0, hexpand=True, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, max_width_chars=_CHOICE_WIDTH_CHARS,
+    )
+    tick = Gtk.Image(icon_name="object-select-symbolic")
+    box.append(label)
+    box.append(tick)
+    box.choice_label, box.choice_tick, box.tick_binding = label, tick, None  # type: ignore[attr-defined]
+    item.set_child(box)
+
+
+def _bind_choice(_factory: Gtk.SignalListItemFactory, item: Gtk.ListItem) -> None:
+    box = item.get_child()
+    box.choice_label.set_label(item.get_item().get_string())
+    # The tick takes up its place always, so that the text does not move; it is only seen on the chosen choice.
+    box.tick_binding = item.bind_property(
+        "selected", box.choice_tick, "opacity", GObject.BindingFlags.SYNC_CREATE,
+        lambda _binding, selected: 1.0 if selected else 0.0,
+    )
+
+
+def _unbind_choice(_factory: Gtk.SignalListItemFactory, item: Gtk.ListItem) -> None:
+    box = item.get_child()
+    if box.tick_binding is not None:
+        box.tick_binding.unbind()
+        box.tick_binding = None
+
+
 def combo_row(title: str, labels: list[str], selected: int, on_selected: Callable[..., None]) -> Adw.ComboRow:
     """Return a row that picks one of ``labels``.
 
@@ -133,6 +236,7 @@ def combo_row(title: str, labels: list[str], selected: int, on_selected: Callabl
     row = Adw.ComboRow(title=title)
     row.set_model(Gtk.StringList.new(labels))
     row.set_selected(selected)
+    show_full_choices(row)
     row.connect("notify::selected", on_selected)
     return row
 

@@ -65,7 +65,7 @@ class AppConfig:
     llm_repeat_penalty: float = 1.0
     llm_seed: int = 0  # 0 = random every time
 
-    # --- OCR (Import from image): edited from the gear button's "OCR Settings" ---
+    # --- OCR (Import from image): edited from "OCR Settings" (main menu or Preferences) ---
     ocr_psm: int = 6  # Tesseract page segmentation mode — see core.ocr_options.PSM_OPTIONS
     ocr_oem: int = 3  # Tesseract engine mode — see core.ocr_options.OEM_OPTIONS
     ocr_language_source: str = "system"  # "system" | one of core.tessdata_manager.QUALITY_TIERS' ids

@@ -23,7 +23,7 @@ from gi.repository import Adw, Gtk
 from ..config import AppConfig
 from ..core.history import HistoryEntry, HistoryStore
 from .formatting import duration_label, full_time, preview, relative_time
-from .widgets import confirm
+from .widgets import confirm, make_toast
 
 # Number of entries added to the list each time "Show More" is pressed.
 PAGE_SIZE = 40
@@ -226,7 +226,7 @@ class HistoryDialog(Adw.Dialog):
 
     def _copy(self, text: str) -> None:
         self.get_clipboard().set(text)
-        self._toasts.add_toast(Adw.Toast(title="Copied to clipboard."))
+        self._toasts.add_toast(make_toast(title="Copied to clipboard."))
 
     def _use(self, entry: HistoryEntry) -> None:
         if self._on_use(entry):
@@ -235,7 +235,7 @@ class HistoryDialog(Adw.Dialog):
     def _delete(self, entry: HistoryEntry, row: Adw.ExpanderRow) -> None:
         if not self._history.delete(entry.id):
             return
-        toast = Adw.Toast(title="Translation deleted", button_label="Undo", timeout=6)
+        toast = make_toast(title="Translation deleted", button_label="Undo", timeout=6)
         toast.connect("button-clicked", lambda _toast: self._undelete(entry))
         self._toasts.add_toast(toast)
         self._list.remove(row)
@@ -265,4 +265,4 @@ class HistoryDialog(Adw.Dialog):
         self._query = ""
         self._search.set_text("")
         self.refresh()
-        self._toasts.add_toast(Adw.Toast(title="History cleared"))
+        self._toasts.add_toast(make_toast(title="History cleared"))
